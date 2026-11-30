@@ -1,0 +1,84 @@
+#===============================================================================
+# db-dump.config - configuration for db-dump.sh
+# Setup:  cp db-dump.config.example db-dump.config, edit with vi, chmod 660.
+# Syntax: sourced by bash (it is code): KEY="value", no spaces around the "=".
+#         ${SCRIPT_DIR} and ${SCRIPT_NAME} can be used in values.
+# No secrets here. The script logs in as root via the unix socket (MariaDB/MySQL)
+# or as the OS user "postgres" (PostgreSQL), so no database password is needed.
+#===============================================================================
+
+# Config format version. Must match the script, otherwise it aborts (exit code 3).
+# Do not change by hand; adjust it only after following the release notes.
+CONFIG_VERSION="1"
+
+#===============================================================================
+# 1. REQUIRED - set these for every project
+#===============================================================================
+
+# DB_TYPE: type of the local database server. Values: mysql (MariaDB or MySQL)
+# or postgres. Example: DB_TYPE="mysql"
+DB_TYPE="mysql"
+
+# DUMP_DIR: directory the dumps are written to, one subdirectory per database.
+# It must already exist (the script does not create it, so a missing mount is
+# noticed instead of filling the system disk). Example: DUMP_DIR="/mnt/backup/db-dumps"
+DUMP_DIR="/path/to/db-dumps"
+
+#===============================================================================
+# 2. OPTIONAL - empty means "not used"
+#===============================================================================
+
+# EXCLUDE_DBS: additional databases to skip, separated by spaces. The system
+# databases are always skipped already (see SYSTEM_DBS_* below).
+# Example: EXCLUDE_DBS="test scratch"
+EXCLUDE_DBS=""
+
+#===============================================================================
+# 3. DEFAULTS - change only in individual cases
+# The values below are the defaults defined in the script rules.
+#===============================================================================
+
+# KEEP_DUMPS: number of dumps to keep per database. Older ones are deleted
+# after a successful dump. Format: integer >= 1. Default: 2
+KEEP_DUMPS="2"
+
+# SYSTEM_DBS_MYSQL: databases that are never dumped on a mysql instance.
+# Separated by spaces. Default: the built-in system databases.
+SYSTEM_DBS_MYSQL="information_schema performance_schema mysql sys"
+
+# SYSTEM_DBS_POSTGRES: databases that are never dumped on a postgres instance.
+# Templates are skipped automatically. Default: the maintenance database.
+SYSTEM_DBS_POSTGRES="postgres"
+
+# MYSQL_CLIENT / MYSQL_DUMP: client and dump programs (Debian 13 ships the
+# MariaDB names). Use mysql / mysqldump for an Oracle MySQL server.
+MYSQL_CLIENT="mariadb"
+MYSQL_DUMP="mariadb-dump"
+
+# MYSQL_DUMP_OPTS: options for the dump program, separated by spaces.
+# --single-transaction gives a consistent dump of InnoDB tables without locking
+# them (tables of other engines are not consistent). Default: see below.
+MYSQL_DUMP_OPTS="--single-transaction --quick --routines --events --triggers --default-character-set=utf8mb4"
+
+# PG_PSQL / PG_DUMP: client and dump programs. PG_OS_USER: OS user that is
+# allowed to log in to all databases via the local socket (peer authentication).
+PG_PSQL="psql"
+PG_DUMP="pg_dump"
+PG_OS_USER="postgres"
+
+# PG_DUMP_OPTS: extra options for pg_dump, separated by spaces. Default: none
+PG_DUMP_OPTS=""
+
+# --- Paths: defaults from the script rules, override only if a system needs
+# --- something different.
+
+# Log file. Rotation is done by logrotate (/etc/logrotate.d/db-dump).
+# The directory must exist and be writable for the executing user.
+LOG_FILE="/var/log/${SCRIPT_NAME}/${SCRIPT_NAME}.log"
+
+# Marker file, written only after a fully successful run (not on --dry-run).
+# Monitored by n-sight: an alarm is raised when the file gets too old.
+MARKER_FILE="${SCRIPT_DIR}/last-successful"
+
+# Lock file to prevent parallel runs.
+LOCK_FILE="/run/lock/${SCRIPT_NAME}.lock"
